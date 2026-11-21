@@ -1,0 +1,23 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: #ddd9d1;
+  }
+
+  body {
+    min-width: 320px;
+  }
+}
+
+.wordmark {
+  font-family: 'Victory Striker Sans', Impact, 'Arial Black', sans-serif;
+  font-weight: 900;
+  font-stretch: expanded;
+  transform: scaleX(1.08);
+  transform-origin: center;
+}
