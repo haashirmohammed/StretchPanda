@@ -1,3 +1,5 @@
+import BubbleButton from './BubbleButton'
+
 export default function App() {
   return (
     <main
@@ -8,7 +10,7 @@ export default function App() {
       }}
     >
       <section
-        className="relative mx-auto min-h-dvh w-full max-w-[390px] overflow-hidden bg-[#f7f1df] sm:min-h-[844px] sm:rounded-[38px] sm:shadow-[0_24px_80px_rgba(45,35,29,0.22)]"
+        className="relative mx-auto flex min-h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-[#fceb95] sm:min-h-[844px] sm:rounded-[38px] sm:shadow-[0_24px_80px_rgba(45,35,29,0.22)]"
         aria-label="StretchPanda home screen"
       >
         <header className="flex h-[112px] items-start justify-center bg-black px-7 pt-[52px]">
@@ -123,6 +125,12 @@ export default function App() {
             </h1>
           </div>
         </header>
+
+        <div className="flex flex-1 items-center justify-center px-6 pb-10">
+          <div className="-translate-y-[20px]">
+            <BubbleButton label="TBD" />
+          </div>
+        </div>
       </section>
     </main>
   )
