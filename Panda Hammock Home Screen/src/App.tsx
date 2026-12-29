@@ -3,21 +3,103 @@ import { useEffect, useRef, useState } from 'react'
 const SERVICE_UUID = '12345678-1234-5678-1234-56789abcdef0'
 const CHARACTERISTIC_UUID = 'abcdef01-1234-5678-1234-56789abcdef0'
 
+// How long to wait for a notification before reading the value directly
+const NOTIFY_TIMEOUT_MS = 2000
+const POLL_INTERVAL_MS = 200
+
 type Status = 'disconnected' | 'connecting' | 'connected'
+
+// Everything belonging to one connection. Held in a ref so the characteristic
+// is not garbage collected once connectToBand returns.
+type Session = {
+  active: boolean
+  polling: boolean
+  device: any
+  characteristic: any
+  onValue: (event: any) => void
+  onDisconnect: () => void
+  notifyTimer?: number
+}
+
+function errorText(err: unknown) {
+  return err instanceof Error ? `${err.name}: ${err.message}` : String(err)
+}
 
 export default function App() {
   const [status, setStatus] = useState<Status>('disconnected')
   const [force, setForce] = useState<number | null>(null)
   const [peak, setPeak] = useState<number | null>(null)
   const [error, setError] = useState('')
-  const deviceRef = useRef<any>(null)
+  // Steps and raw values are kept apart so fast readings don't push steps out
+  const [steps, setSteps] = useState<string[]>([])
+  const [rawValues, setRawValues] = useState<string[]>([])
+  const sessionRef = useRef<Session | null>(null)
 
   // Disconnect if the app is closed
-  useEffect(() => () => deviceRef.current?.gatt?.disconnect(), [])
+  useEffect(() => () => endSession(sessionRef.current), [])
 
-  function handleDisconnect() {
+  function logStep(text: string) {
+    const line = `${new Date().toLocaleTimeString()} ${text}`
+    setSteps((lines) => [...lines, line].slice(-30))
+  }
+
+  // Safe to call more than once. Does not rely on the browser sending a
+  // disconnect event.
+  function endSession(session: Session | null) {
+    if (!session?.active) return
+    session.active = false
+    window.clearTimeout(session.notifyTimer)
+    session.characteristic?.removeEventListener('characteristicvaluechanged', session.onValue)
+    session.device.removeEventListener('gattserverdisconnected', session.onDisconnect)
+    if (sessionRef.current === session) sessionRef.current = null
+    session.device.gatt?.disconnect()
+    logStep('Disconnected')
     setStatus('disconnected')
     setForce(null)
+  }
+
+  // The board sends the force as text, e.g. "42.5"
+  function showReading(data: DataView, source: string) {
+    try {
+      const text = new TextDecoder().decode(data)
+      setRawValues((values) => [`${source}: "${text}"`, ...values].slice(0, 20))
+      const value = parseFloat(text)
+      if (!Number.isFinite(value)) return
+      setForce(value)
+      setPeak((best) => (best === null ? value : Math.max(best, value)))
+    } catch (err) {
+      logStep(`Decode error: ${errorText(err)}`)
+    }
+  }
+
+  async function pollReadings(session: Session, reason: string) {
+    if (!session.active || session.polling) return
+    session.polling = true
+    window.clearTimeout(session.notifyTimer)
+    logStep(`${reason}, reading values directly`)
+
+    let lastError = ''
+    while (session.active) {
+      const startedAt = Date.now()
+      try {
+        const data = await session.characteristic.readValue()
+        if (!session.active) return
+        lastError = ''
+        showReading(data, 'read')
+      } catch (err) {
+        if (!session.active) return
+        // Log a repeating error once instead of 5 times a second
+        const text = errorText(err)
+        if (text !== lastError) logStep(`Read error: ${text}`)
+        lastError = text
+        if (!session.device.gatt.connected) {
+          endSession(session)
+          return
+        }
+      }
+      const wait = Math.max(0, POLL_INTERVAL_MS - (Date.now() - startedAt))
+      await new Promise((resolve) => setTimeout(resolve, wait))
+    }
   }
 
   async function connectToBand() {
@@ -28,32 +110,62 @@ export default function App() {
     }
 
     setError('')
+    setSteps([])
+    setRawValues([])
     setStatus('connecting')
+    let session: Session | null = null
     try {
       const device = await bluetooth.requestDevice({
         filters: [{ namePrefix: 'StretchPanda' }],
         optionalServices: [SERVICE_UUID],
       })
-      deviceRef.current = device
-      device.ongattserverdisconnected = handleDisconnect
+      const current: Session = {
+        active: true,
+        polling: false,
+        device,
+        characteristic: null,
+        onValue: (event) => {
+          // readValue() also fires this event, so ignore it while polling
+          if (!current.active || current.polling) return
+          window.clearTimeout(current.notifyTimer)
+          showReading(event.target.value, 'notify')
+        },
+        onDisconnect: () => endSession(current),
+      }
+      session = current
+      sessionRef.current = current
+      // Use addEventListener, not on... properties: iOS browsers supply their own
+      // Web Bluetooth objects, which may ignore those properties.
+      device.addEventListener('gattserverdisconnected', current.onDisconnect)
 
       const server = await device.gatt.connect()
+      logStep('Connected')
       const service = await server.getPrimaryService(SERVICE_UUID)
+      logStep('Service found')
       const characteristic = await service.getCharacteristic(CHARACTERISTIC_UUID)
+      logStep('Characteristic found')
+      if (!current.active) return
 
+      current.characteristic = characteristic
       setPeak(null)
-      characteristic.oncharacteristicvaluechanged = (event: any) => {
-        const value = parseFloat(new TextDecoder().decode(event.target.value))
-        if (!Number.isFinite(value)) return
-        setForce(value)
-        setPeak((best) => (best === null ? value : Math.max(best, value)))
-      }
-      await characteristic.startNotifications()
       setStatus('connected')
+      characteristic.addEventListener('characteristicvaluechanged', current.onValue)
+      current.notifyTimer = window.setTimeout(
+        () => pollReadings(current, 'No notification within 2 seconds'),
+        NOTIFY_TIMEOUT_MS,
+      )
+      try {
+        await characteristic.startNotifications()
+        if (current.active) logStep('Notifications started')
+      } catch (err) {
+        logStep(`Notification error: ${errorText(err)}`)
+        pollReadings(current, 'Notifications failed')
+      }
     } catch (err) {
-      deviceRef.current?.gatt?.disconnect()
+      logStep(`Error: ${errorText(err)}`)
+      endSession(session)
       setStatus('disconnected')
-      setError('Could not connect: ' + (err as Error).message)
+      setError('Could not connect: ' + ((err as Error)?.message ?? String(err)))
     }
   }
 
@@ -227,12 +339,26 @@ export default function App() {
             {error && <p role="alert" className="mb-3 text-sm">{error}</p>}
             <button
               type="button"
-              onClick={connected ? () => deviceRef.current?.gatt?.disconnect() : connectToBand}
+              onClick={connected ? () => endSession(sessionRef.current) : connectToBand}
               disabled={status === 'connecting'}
               className="w-full cursor-pointer rounded-2xl border-2 border-[#030303] bg-[#704b47] py-4 text-lg font-bold text-[#fceb95] shadow-[0_6px_0_#030303] transition active:translate-y-1.5 active:shadow-none disabled:cursor-default disabled:opacity-60"
             >
               {connected ? 'Disconnect' : 'Connect to StretchPanda'}
             </button>
+            {steps.length > 0 && (
+              <div
+                aria-label="Bluetooth debug log"
+                className="mt-5 max-h-40 select-text overflow-y-auto rounded-xl border border-[#704b47] p-3 text-left font-mono text-[11px] leading-snug break-words"
+              >
+                {steps.map((line, i) => (
+                  <p key={i}>{line}</p>
+                ))}
+                {rawValues.length > 0 && <p className="mt-2 font-bold">Raw values, newest first</p>}
+                {rawValues.map((line, i) => (
+                  <p key={i}>{line}</p>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       </section>
