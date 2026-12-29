@@ -1,0 +1,12 @@
+{
+	"folders": [
+		{
+			"path": "."
+		},
+		{
+			"name": "StretchPanda ESP32",
+			"path": "../../Documents/PlatformIO/Projects/StretchPanda ESP32"
+		}
+	],
+	"settings": {}
+}
