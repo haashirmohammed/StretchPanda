@@ -3,7 +3,7 @@
 #include <HX711.h>
 #include <Preferences.h>
 
-// These must match SERVICE_UUID and CHARACTERISTIC_UUID in the web app (app.js).
+// These must match SERVICE_UUID and CHARACTERISTIC_UUID in the web app (src/App.tsx).
 static const BLEUUID SERVICE_UUID("12345678-1234-5678-1234-56789abcdef0");
 static const BLEUUID FORCE_UUID("abcdef01-1234-5678-1234-56789abcdef0");
 
@@ -23,6 +23,11 @@ static const int AVERAGE_SAMPLES = 10;  // averaged by "t" and "c", about 1 seco
 // change means the load cell is not wired correctly or nothing is hanging on it.
 static const long MIN_CALIBRATION_COUNTS = 2000;
 static const float MAX_CALIBRATION_LBS = 880.0f;  // the load cell is rated 400 kg
+
+// Name the calibration is saved under. Changing it would lose saved calibrations.
+static const char *const CALIBRATION_KEY = "countsPerLb";
+
+static const char *const ZEROING_MESSAGE = "Zeroing, keep the load off...";
 
 // The HX711 reports these when its input is beyond what it can measure.
 static const long RAW_MAX = 0x7FFFFF;
@@ -86,7 +91,7 @@ void finishJob() {
     return;
   }
   countsPerLb = change / jobLbs;
-  bool saved = prefs.putFloat("countsPerLb", countsPerLb) > 0;
+  bool saved = prefs.putFloat(CALIBRATION_KEY, countsPerLb) > 0;
   Serial.printf("Calibrated: %.2f counts per lb%s\n", countsPerLb,
                 saved ? ", saved" : ". WARNING: could not save, it will be lost on restart");
 }
@@ -140,11 +145,11 @@ void runCommand(const char *line) {
   char extra;
 
   if (strcmp(line, "t") == 0) {
-    Serial.println("Zeroing, keep the load off...");
+    Serial.println(ZEROING_MESSAGE);
     startJob(Job::Zero);
   } else if (sscanf(line, "c %f %c", &lbs, &extra) == 1) {
     if (!(lbs > 0 && lbs <= MAX_CALIBRATION_LBS)) {
-      Serial.println("The weight must be more than 0 and at most 880 lb");
+      Serial.printf("The weight must be more than 0 and at most %.0f lb\n", MAX_CALIBRATION_LBS);
     } else if (fault != Fault::None || !zeroed || job != Job::None) {
       Serial.println("Not ready to calibrate: wait for a zeroed, working sensor");
     } else {
@@ -154,7 +159,7 @@ void runCommand(const char *line) {
   } else if (strcmp(line, "u") == 0) {
     // Go back to raw values. The old scale is printed in case it is wanted again.
     if (job == Job::Calibrate) startJob(Job::None);
-    bool removed = !prefs.isKey("countsPerLb") || prefs.remove("countsPerLb");
+    bool removed = !prefs.isKey(CALIBRATION_KEY) || prefs.remove(CALIBRATION_KEY);
     Serial.printf("Calibration removed (was %.2f counts per lb)%s\n", countsPerLb,
                   removed ? "" : ". WARNING: could not erase it, it will return on restart");
     countsPerLb = 0;
@@ -189,7 +194,7 @@ void printStatus() {
   } else if (fault == Fault::OutOfRange) {
     Serial.println("ERROR: HX711 reading out of range. Check the load cell wires.");
   } else if (!zeroed) {
-    Serial.println("Zeroing, keep the load off...");
+    Serial.println(ZEROING_MESSAGE);
   } else if (countsPerLb == 0) {
     Serial.printf("Raw: %ld (change %ld), not calibrated\n", rawReading, rawReading - zeroCounts);
   } else {
@@ -214,7 +219,7 @@ void setup() {
   lastSampleMs = millis();
 
   prefs.begin("stretchpanda");
-  countsPerLb = prefs.getFloat("countsPerLb", 0);
+  countsPerLb = prefs.getFloat(CALIBRATION_KEY, 0);
   if (!isfinite(countsPerLb)) countsPerLb = 0;
   startJob(Job::Zero);
 
