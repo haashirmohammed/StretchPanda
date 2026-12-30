@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import PandaLogo from './PandaLogo'
 
 const SERVICE_UUID = '12345678-1234-5678-1234-56789abcdef0'
 const CHARACTERISTIC_UUID = 'abcdef01-1234-5678-1234-56789abcdef0'
@@ -23,6 +24,18 @@ type Session = {
 
 function errorText(err: unknown) {
   return err instanceof Error ? `${err.name}: ${err.message}` : String(err)
+}
+
+// Shared by every button. Size, colour and shadow are set on each one.
+const BUTTON_BASE =
+  'cursor-pointer border-2 border-ink font-bold transition active:shadow-none disabled:cursor-default'
+
+function formatForce(value: number | null) {
+  return value === null ? '--' : value.toFixed(1)
+}
+
+function LogLines({ lines }: { lines: string[] }) {
+  return lines.map((line, i) => <p key={i}>{line}</p>)
 }
 
 export default function App() {
@@ -187,110 +200,7 @@ export default function App() {
       >
         <header className="flex h-(--header-height) items-start justify-center bg-ink px-7 pt-[52px]">
           <div className="flex items-center gap-1.5" aria-label="StretchPanda logo">
-            <svg
-              className="h-[26px] w-[30px] shrink-0"
-            viewBox="0 0 170 150"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-            role="img"
-            aria-label="Seated panda resting in a hammock"
-          >
-            <path
-              d="M8 12H162"
-              stroke="#FFFFFF"
-              strokeWidth="5"
-              strokeLinecap="round"
-            />
-            <path
-              d="M17 15L23 114M153 15L147 114"
-              stroke="#FFFFFF"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-            />
-            <path
-              d="M23 108C46 143 123 147 147 108"
-              stroke="#FFFFFF"
-              strokeWidth="4.5"
-              strokeLinecap="round"
-            />
-            <path
-              d="M27 111C52 128 117 131 143 111"
-              stroke="#FFFFFF"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeDasharray="4 5"
-              opacity="0.7"
-            />
-
-            <g transform="rotate(-5 85 76)">
-              <path
-                d="M59 70C51 82 49 104 58 119C69 128 102 127 113 113C119 94 111 76 99 68Z"
-                fill="var(--color-brown)"
-              />
-              <ellipse cx="84" cy="57" rx="32" ry="29" fill="var(--color-cream)" />
-              <ellipse cx="61" cy="37" rx="11" ry="12" fill="var(--color-brown)" />
-              <ellipse cx="108" cy="39" rx="11" ry="12" fill="var(--color-brown)" />
-              <ellipse
-                cx="72"
-                cy="56"
-                rx="8"
-                ry="12"
-                fill="var(--color-brown)"
-                transform="rotate(32 72 56)"
-              />
-              <ellipse
-                cx="97"
-                cy="57"
-                rx="8"
-                ry="12"
-                fill="var(--color-brown)"
-                transform="rotate(-28 97 57)"
-              />
-              <circle cx="73" cy="56" r="2.5" fill="#111111" />
-              <circle cx="96" cy="57" r="2.5" fill="#111111" />
-              <ellipse cx="84" cy="71" rx="12" ry="9" fill="#FFF2B5" />
-              <path
-                d="M79 68C79 64 89 64 90 68C89 73 80 73 79 68Z"
-                fill="var(--color-brown)"
-              />
-              <path
-                d="M84.5 73V77M84.5 77C81 77 79 76 77.5 74.5M84.5 77C88 77 90 76 91.5 74.5"
-                stroke="var(--color-brown)"
-                strokeWidth="1.5"
-                strokeLinecap="round"
-              />
-
-              <path
-                d="M67 79C62 91 68 99 83 105"
-                stroke="var(--color-brown)"
-                strokeWidth="15"
-                strokeLinecap="round"
-              />
-              <path
-                d="M103 78C106 89 101 98 89 105"
-                stroke="var(--color-brown)"
-                strokeWidth="15"
-                strokeLinecap="round"
-              />
-              <ellipse
-                cx="57"
-                cy="116"
-                rx="18"
-                ry="12"
-                fill="var(--color-brown)"
-                transform="rotate(-12 57 116)"
-              />
-              <ellipse
-                cx="110"
-                cy="116"
-                rx="18"
-                ry="12"
-                fill="var(--color-brown)"
-                transform="rotate(12 110 116)"
-              />
-              <ellipse cx="109" cy="114" rx="7" ry="5" fill="var(--color-cream)" opacity="0.55" />
-            </g>
-            </svg>
+            <PandaLogo />
 
             <h1 className="wordmark text-left text-[23px] uppercase leading-none tracking-[-0.075em] text-cream">
               StretchPanda
@@ -312,7 +222,7 @@ export default function App() {
           >
             <div className="flex h-[234px] w-[234px] flex-col items-center justify-center rounded-full bg-cream">
               <span className="text-7xl font-bold tabular-nums">
-                {force === null ? '--' : force.toFixed(1)}
+                {formatForce(force)}
               </span>
               <span className="text-sm font-semibold text-brown">Test reading</span>
             </div>
@@ -322,14 +232,14 @@ export default function App() {
             <div>
               <p className="text-xs font-semibold uppercase tracking-widest">Peak</p>
               <p className="text-4xl font-bold tabular-nums">
-                {peak === null ? '--' : peak.toFixed(1)}
+                {formatForce(peak)}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setPeak(null)}
               disabled={peak === null}
-              className="cursor-pointer rounded-full border-2 border-ink bg-cream px-5 py-2.5 text-sm font-bold text-ink shadow-[0_4px_0_var(--color-ink)] transition active:translate-y-1 active:shadow-none disabled:cursor-default disabled:opacity-50"
+              className={`${BUTTON_BASE} rounded-full bg-cream px-5 py-2.5 text-sm text-ink shadow-[0_4px_0_var(--color-ink)] active:translate-y-1 disabled:opacity-50`}
             >
               Reset
             </button>
@@ -341,7 +251,7 @@ export default function App() {
               type="button"
               onClick={connected ? () => endSession(sessionRef.current) : connectToBand}
               disabled={status === 'connecting'}
-              className="w-full cursor-pointer rounded-2xl border-2 border-ink bg-brown py-4 text-lg font-bold text-cream shadow-[0_6px_0_var(--color-ink)] transition active:translate-y-1.5 active:shadow-none disabled:cursor-default disabled:opacity-60"
+              className={`${BUTTON_BASE} w-full rounded-2xl bg-brown py-4 text-lg text-cream shadow-[0_6px_0_var(--color-ink)] active:translate-y-1.5 disabled:opacity-60`}
             >
               {connected ? 'Disconnect' : 'Connect to StretchPanda'}
             </button>
@@ -350,13 +260,9 @@ export default function App() {
                 aria-label="Bluetooth debug log"
                 className="mt-5 max-h-40 select-text overflow-y-auto rounded-xl border border-brown p-3 text-left font-mono text-[11px] leading-snug break-words"
               >
-                {steps.map((line, i) => (
-                  <p key={i}>{line}</p>
-                ))}
+                <LogLines lines={steps} />
                 {rawValues.length > 0 && <p className="mt-2 font-bold">Raw values, newest first</p>}
-                {rawValues.map((line, i) => (
-                  <p key={i}>{line}</p>
-                ))}
+                <LogLines lines={rawValues} />
               </div>
             )}
           </div>
