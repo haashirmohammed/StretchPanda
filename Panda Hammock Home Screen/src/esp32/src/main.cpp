@@ -151,8 +151,15 @@ void runCommand(const char *line) {
       Serial.printf("Calibrating with %.2f lb, keep it still...\n", lbs);
       startJob(Job::Calibrate, lbs);
     }
+  } else if (strcmp(line, "u") == 0) {
+    // Go back to raw values. The old scale is printed in case it is wanted again.
+    if (job == Job::Calibrate) startJob(Job::None);
+    bool removed = !prefs.isKey("countsPerLb") || prefs.remove("countsPerLb");
+    Serial.printf("Calibration removed (was %.2f counts per lb)%s\n", countsPerLb,
+                  removed ? "" : ". WARNING: could not erase it, it will return on restart");
+    countsPerLb = 0;
   } else {
-    Serial.println("Commands: t = zero, c 25 = calibrate with a 25 lb weight");
+    Serial.println("Commands: t = zero, c 25 = calibrate with a 25 lb weight, u = uncalibrate");
   }
 }
 
