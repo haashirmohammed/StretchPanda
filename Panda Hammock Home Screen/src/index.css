@@ -1,12 +1,25 @@
 @import 'tailwindcss';
 
+/* "static" keeps every colour available to var(), even without a matching class */
+@theme static {
+  --color-brown: #704b47;
+  --color-brown-faint: rgba(112, 75, 71, 0.18); /* brown at 18% */
+  --color-cream: #fceb95;
+  --color-ink: #030303;
+  --color-page: #ddd9d1;
+}
+
 @theme {
   --font-sans: Inter, ui-sans-serif, system-ui, sans-serif;
 }
 
+:root {
+  --header-height: 112px;
+}
+
 @layer base {
   html {
-    background: #ddd9d1;
+    background: var(--color-page);
   }
 
   body {
