@@ -58,10 +58,20 @@ BLECharacteristic forceChr;
 uint32_t lastSend = 0;
 uint32_t lastPrint = 0;
 
+// True when the sensor is working and has been zeroed.
+bool sensorReady() {
+  return fault == Fault::None && zeroed;
+}
+
+// How far the latest reading is from zero, in raw counts.
+long rawChange() {
+  return rawReading - zeroCounts;
+}
+
 // Force in pounds, or NAN when there is no trustworthy reading.
 float readForceLbs() {
-  if (fault != Fault::None || !zeroed || countsPerLb == 0) return NAN;
-  float lbs = (rawReading - zeroCounts) / countsPerLb;
+  if (!sensorReady() || countsPerLb == 0) return NAN;
+  float lbs = rawChange() / countsPerLb;
   return fabsf(lbs) < 0.05f ? 0.0f : lbs;  // avoid sending "-0.0"
 }
 
@@ -105,11 +115,16 @@ void setFault(Fault newFault) {
   if (job != Job::None) startJob(job == Job::Zero ? Job::Zero : Job::None);
 }
 
+// Report a fault if there has been no good sample for too long.
+void checkSensorTimeout() {
+  if (millis() - lastSampleMs > SENSOR_TIMEOUT_MS) setFault(Fault::NoResponse);
+}
+
 // Take a reading if one is waiting. Never blocks: HX711::read() waits forever
 // when the chip is missing, so it is only called once data is ready.
 void updateSensor() {
   if (!hx711.is_ready()) {
-    if (millis() - lastSampleMs > SENSOR_TIMEOUT_MS) setFault(Fault::NoResponse);
+    checkSensorTimeout();
     return;
   }
 
@@ -117,7 +132,7 @@ void updateSensor() {
   // A working HX711 releases the data line after each reading. If it is still
   // low, the line is stuck and the reading is meaningless.
   if (hx711.is_ready()) {
-    if (millis() - lastSampleMs > SENSOR_TIMEOUT_MS) setFault(Fault::NoResponse);
+    checkSensorTimeout();
     return;
   }
 
@@ -150,7 +165,7 @@ void runCommand(const char *line) {
   } else if (sscanf(line, "c %f %c", &lbs, &extra) == 1) {
     if (!(lbs > 0 && lbs <= MAX_CALIBRATION_LBS)) {
       Serial.printf("The weight must be more than 0 and at most %.0f lb\n", MAX_CALIBRATION_LBS);
-    } else if (fault != Fault::None || !zeroed || job != Job::None) {
+    } else if (!sensorReady() || job != Job::None) {
       Serial.println("Not ready to calibrate: wait for a zeroed, working sensor");
     } else {
       Serial.printf("Calibrating with %.2f lb, keep it still...\n", lbs);
@@ -196,7 +211,7 @@ void printStatus() {
   } else if (!zeroed) {
     Serial.println(ZEROING_MESSAGE);
   } else if (countsPerLb == 0) {
-    Serial.printf("Raw: %ld (change %ld), not calibrated\n", rawReading, rawReading - zeroCounts);
+    Serial.printf("Raw: %ld (change %ld), not calibrated\n", rawReading, rawChange());
   } else {
     Serial.printf("Force: %.1f lb\n", readForceLbs());
   }
