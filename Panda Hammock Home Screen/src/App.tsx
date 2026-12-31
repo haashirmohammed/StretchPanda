@@ -8,6 +8,9 @@ const CHARACTERISTIC_UUID = 'abcdef01-1234-5678-1234-56789abcdef0'
 const NOTIFY_TIMEOUT_MS = 2000
 const POLL_INTERVAL_MS = 200
 
+// Set to true to show the debug log box under the buttons
+const SHOW_LOG = false
+
 type Status = 'disconnected' | 'connecting' | 'connected'
 
 // Everything belonging to one connection. Held in a ref so the characteristic
@@ -255,7 +258,7 @@ export default function App() {
             >
               {connected ? 'Disconnect' : 'Connect to StretchPanda'}
             </button>
-            {steps.length > 0 && (
+            {SHOW_LOG && steps.length > 0 && (
               <div
                 aria-label="Bluetooth debug log"
                 className="mt-5 max-h-40 select-text overflow-y-auto rounded-xl border border-brown p-3 text-left font-mono text-[11px] leading-snug break-words"
