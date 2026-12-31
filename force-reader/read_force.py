@@ -1,6 +1,7 @@
 import asyncio
 from bleak import BleakClient, BleakScanner
 
+# These must match the board firmware (main.cpp).
 NAME = "StretchPanda"
 FORCE_UUID = "abcdef01-1234-5678-1234-56789abcdef0"
 

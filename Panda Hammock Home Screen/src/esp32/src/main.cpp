@@ -4,6 +4,7 @@
 #include <Preferences.h>
 
 // These must match SERVICE_UUID and CHARACTERISTIC_UUID in the web app (src/App.tsx).
+// FORCE_UUID is also in force-reader/read_force.py.
 static const BLEUUID SERVICE_UUID("12345678-1234-5678-1234-56789abcdef0");
 static const BLEUUID FORCE_UUID("abcdef01-1234-5678-1234-56789abcdef0");
 
